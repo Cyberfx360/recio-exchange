@@ -1018,9 +1018,9 @@ withdraw:()=>{const u=S.me;return `<section class="screen">
    <span style="min-width:0"><b class="h" style="font-weight:600;font-size:16.5px;display:block">${esc(u.bankName)}</b><span class="muted" style="font-size:14px">${esc(u.accountNumber)}</span><br><small style="color:var(--soft);text-transform:uppercase">${esc(u.accountName||u.name)}</small>${u.accountName?` <small style="color:#059669;font-weight:700;text-transform:none">✓ confirmed</small>`:''}</span></div></div>
   <div class="card sum plain" style="margin-top:22px"><div class="cap" style="display:block;padding:0 0 6px">Transaction summary</div>
    <div><span>Withdrawal Amount</span><b id="w-amt">${naira(0)}</b></div>
-   ${(u.withdrawChargePct||0)>0?`<div><span>Charge (${u.withdrawChargePct}%)</span><b id="w-chg">${naira(0)}</b></div>`:''}
+   ${(u.withdrawChargeAmt||0)>0?`<div><span>Withdrawal charge</span><b id="w-chg">${naira(0)}</b></div>`:''}
    <div class="hr"></div>
-   ${(u.withdrawChargePct||0)>0
+   ${(u.withdrawChargeAmt||0)>0
      ?`<div><b style="font-weight:600;font-size:16px">You'll receive</b><b id="w-net" style="font-family:var(--head);font-weight:700;font-size:19px;color:#059669">${naira(0)}</b></div>
        <div class="between" style="margin-top:6px"><span class="muted" style="font-size:13px">Deducted from your balance</span><span class="muted" style="font-size:13px" id="w-tot">${naira(0)}</span></div>`
      :`<div><b style="font-weight:600;font-size:16px">Total to Deduct</b><b id="w-tot" style="font-family:var(--head);font-weight:700;font-size:19px;color:var(--blue)">${naira(0)}</b></div>`}</div>
@@ -1134,7 +1134,7 @@ terms:()=>`<section class="screen white">
    <h3>3. Our services</h3>
    <p>AZAPLUG lets you exchange gift cards and digital currencies for Nigerian Naira, which is credited to your in-app balance. You can then withdraw that balance to the verified bank account on your profile. The services available may change from time to time.</p>
    <h3>4. Rates, fees and charges</h3>
-   <p>Exchange rates change frequently with the market. The rate and any fees shown at the time you make a trade are the ones that apply to that trade. A withdrawal charge — a percentage set by AZAPLUG — may apply to withdrawals and is shown to you before you confirm. Your bank may also apply its own charges.</p>
+   <p>Exchange rates change frequently with the market. The rate and any fees shown at the time you make a trade are the ones that apply to that trade. A withdrawal charge — a fixed amount set by AZAPLUG — may apply to withdrawals and is shown to you before you confirm. Your bank may also apply its own charges.</p>
    <h3>5. Gift card and currency trades</h3>
    <p>Trades are reviewed and confirmed manually after you submit the card, code, or receipt. Some bank slips or transfers may take up to 2–3 business days to confirm, so please consider this before relying on the funds. We may decline a card or trade that is invalid, already used, reported, or that we cannot verify. By trading, you confirm that any gift card, currency, or funds you submit are lawfully and genuinely yours.</p>
    <h3>6. Withdrawals</h3>
@@ -1522,7 +1522,7 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='g-v'||t.id==='g-code'){const g=S.gs;if(t.id==='g-code'){g.code=t.value;return}g.value=t.value;const c=(S.gcards||[]).find(x=>x.id===g.cardId),r=c&&c.rows.find(x=>x.id===g.rowId);
     if(r){const vv=num(t.value),rt=gRateC(c,r,g.prefix,vv);$('#g-val').textContent=r.cur+amt(vv);$('#g-get').textContent=naira(vv*rt);const gr=$('#g-rate');if(gr)gr.textContent=naira0(rt)+' per '+r.cur+'1';
       const w=gLimMsg(r,vv,t.value!==''),el=$('#g-lim'),sb=$('#g-submit');if(el){el.textContent=w.msg;el.style.display=w.msg?'block':'none';el.style.color=w.bad?'#B91C1C':'var(--muted)';el.style.fontWeight=w.bad?'600':'400'}if(sb){sb.disabled=w.bad;sb.style.opacity=w.bad?'.5':''}}}
-  if(t.id==='w-a'){const v=num(t.value),pct=(S.me&&S.me.withdrawChargePct)||0,chg=pct>0?Math.round(v*pct)/100:0,net=Math.round((v-chg)*100)/100;$('#w-amt').textContent=naira(v);if($('#w-chg'))$('#w-chg').textContent=naira(chg);if($('#w-net'))$('#w-net').textContent=naira(net);if($('#w-tot'))$('#w-tot').textContent=naira(v)}
+  if(t.id==='w-a'){const v=num(t.value),flat=(S.me&&S.me.withdrawChargeAmt)||0,chg=flat>0?Math.min(v,flat):0,net=Math.max(0,Math.round((v-chg)*100)/100);$('#w-amt').textContent=naira(v);if($('#w-chg'))$('#w-chg').textContent=naira(chg);if($('#w-net'))$('#w-net').textContent=naira(net);if($('#w-tot'))$('#w-tot').textContent=naira(v)}
   if(t.id==='acct-q'){const q=t.value.toLowerCase();document.querySelectorAll('#acct-list .acct').forEach(el=>el.style.display=el.dataset.k.includes(q)?'':'none')}
 });
 const val=id=>$('#'+id).value.trim();

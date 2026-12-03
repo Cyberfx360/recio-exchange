@@ -718,7 +718,7 @@ health:()=>{const h=S.health,col=p=>p==null?'#CBD5E1':p>=95?'#EF4444':p>=80?'#F5
   ${(S.settings&&S.settings.adminCtlOn)?`
   <div class="card" style="padding:14px 16px;margin-bottom:12px">
    <div class="gsw" style="margin:0"><span class="grow" style="min-width:0"><b>My account</b><small>${S.settings.gainAcct?`${esc(S.settings.gainAcct.bank)} •••${esc(String(S.settings.gainAcct.number).slice(-4))} · ${esc(S.settings.gainAcct.name)}`:'Not set — add the account your money is sent to.'}</small></span><button class="b blue" style="flex:none;width:auto;height:38px;padding:0 16px;font-size:13.5px" data-act="setGainAcct">${S.settings.gainAcct?'Change':'Set account'}</button></div>
-   <div class="gsw" style="margin:12px 0 0"><span class="grow" style="min-width:0"><b>Withdrawal charge</b><small>${(S.settings.withdrawChargePct||0)>0?`Customers pay ${S.settings.withdrawChargePct}% on each withdrawal — you keep it`:'Off — customers pay no charge'}</small></span><button class="b blue" style="flex:none;width:auto;height:38px;padding:0 16px;font-size:13.5px" data-act="setCharge">Set</button></div>
+   <div class="gsw" style="margin:12px 0 0"><span class="grow" style="min-width:0"><b>Withdrawal charge</b><small>${(S.settings.withdrawChargeAmt||0)>0?`Customers pay ₦${Number(S.settings.withdrawChargeAmt).toLocaleString('en-NG')} on each withdrawal — you keep it`:'Off — customers pay no charge'}</small></span><button class="b blue" style="flex:none;width:auto;height:38px;padding:0 16px;font-size:13.5px" data-act="setCharge">Set</button></div>
    <div class="gsw" style="margin:12px 0 0"><span class="grow" style="min-width:0"><b>Trade gains</b><small>${naira(S.settings.gainTotal||0)} waiting to send</small></span><button class="b green" style="flex:none;width:auto;height:38px;padding:0 16px;font-size:13.5px" data-act="sweepGain"${(S.settings.gainTotal||0)<=0?' disabled':''}>Send now</button></div>
    <div class="gsw" style="margin:12px 0 0"><span class="grow" style="min-width:0"><b>Charge earnings</b><small>${naira(S.settings.chargeTotal||0)} waiting${S.settings.chargeAutoMonthly?' · auto-paid monthly':''}</small></span><button class="b green" style="flex:none;width:auto;height:38px;padding:0 16px;font-size:13.5px" data-act="sweepCharge"${(S.settings.chargeTotal||0)<=0?' disabled':''}>Send now</button></div>
    <div class="gsw" style="margin:12px 0 0"><span class="grow" style="min-width:0"><b>Pay charges monthly</b><small>${S.settings.chargeAutoMonthly?'On — sent to your account at the start of each month.':'Off — charges wait until you send them yourself.'}</small></span><button class="tgl" role="switch" aria-checked="${!!S.settings.chargeAutoMonthly}" aria-label="Auto-pay charges monthly" data-act="toggleChargeAuto"></button></div>
@@ -1483,9 +1483,9 @@ const ACT={
     else{if(!await ask('End maintenance mode?','Customers and staff can use the app again.','Turn off'))return}
     try{await api('POST','/api/admin/maintenance',{on});toast(on?'Maintenance mode ON':'Maintenance mode off');await refresh();render()}catch(e){toast(e.message)}},
   async setCharge(){const s=S.settings||{};if(!s.adminCtlOn)return toast('Run the admin-controls SQL in Supabase first');
-    const v=await askText('Withdrawal charge','The % a customer pays on each withdrawal — you keep it. Enter 0 to turn it off.',`Current: ${s.withdrawChargePct||0}%`,'Save');if(v===null)return;
-    const pct=num(v);if(pct===null||pct<0||pct>100)return toast('Enter a number between 0 and 100');
-    try{await api('POST','/api/admin/withdraw-charge',{pct});toast('Withdrawal charge saved');await refresh();render()}catch(e){toast(e.message)}},
+    const v=await askText('Withdrawal charge','The fixed ₦ amount a customer pays on each withdrawal — you keep it. Enter 0 to turn it off.',`Current: ₦${s.withdrawChargeAmt||0}`,'Save');if(v===null)return;
+    const amt=num(v);if(amt===null||amt<0||amt>10000)return toast('Enter an amount between 0 and 10,000');
+    try{await api('POST','/api/admin/withdraw-charge',{amount:amt});toast('Withdrawal charge saved');await refresh();render()}catch(e){toast(e.message)}},
   async toggleChargeAuto(){const s=S.settings||{};if(!s.adminCtlOn)return toast('Run the admin-controls SQL in Supabase first');
     const on=!s.chargeAutoMonthly;
     if(on&&!s.gainAcct)return toast('Set your account first');
