@@ -508,7 +508,7 @@ async function getSettings() {
     };
     await supabase.from('settings').insert(defaults);
     return { rulesText: defaults.rules_text, settlementAccount: '', settlementBank: '', maxDeposit: 3000000, btcRate: 0, usdtRate: 0, slipNotice: SLIP_DEFAULT,
-      maintenanceOn: false, withdrawChargePct: 0, gainTotal: 0, gainAcct: null,
+      maintenanceOn: false, withdrawChargeAmt: 0, gainTotal: 0, gainAcct: null,
       chargeTotal: 0, chargeAutoMonthly: false, chargeLastSweep: '' };
   }
   return {
@@ -525,7 +525,7 @@ async function getSettings() {
     adminPayoutPinHash: data.admin_payout_pin_hash || null,  // admin payout PIN (bcrypt); required to release a payout once set
     adminPayoutPinOff: data.admin_payout_pin_off === true,   // admin has temporarily switched the payout PIN off
     maintenanceOn: data.maintenance_on === true,             // app under maintenance: everyone but admin is locked out
-    withdrawChargePct: Number(data.withdraw_charge_pct) || 0, // % charge the customer pays on each withdrawal (admin keeps it)
+    withdrawChargeAmt: Number(data.withdraw_charge_pct) || 0, // fixed ₦ charge the customer pays on each withdrawal (admin keeps it); stored in the existing withdraw_charge_pct column
     gainTotal: Number(data.gain_total) || 0,                  // un-swept gains collected on credits (naira)
     gainAcct: data.gain_acct_number ? { number: data.gain_acct_number, bank: data.gain_acct_bank, code: data.gain_acct_code, name: data.gain_acct_name } : null,  // where gains (and charges) are swept to
     chargeTotal: Number(data.charge_total) || 0,              // un-swept withdrawal charges collected (naira); paid to admin monthly
@@ -537,7 +537,7 @@ async function getSettings() {
 const adminCtlErr = (error, col) => { if (/maintenance_on|withdraw_charge_pct|gain_total|gain_acct|charge_total|charge_auto_monthly|charge_last_sweep/.test(String(error.message))) { const e = new Error('admin-control columns missing (' + col + ')'); e.code = 'ADMINCTL_COL'; return e; } return error; };
 async function adminCtlColsReady() { const { error } = await supabase.from('settings').select('gain_total').limit(1); return !error; }
 async function setMaintenance(on) { const { error } = await supabase.from('settings').update({ maintenance_on: !!on }).eq('id', 1); if (error) throw adminCtlErr(error, 'maintenance_on'); }
-async function setWithdrawChargePct(pct) { const { error } = await supabase.from('settings').update({ withdraw_charge_pct: Number(pct) || 0 }).eq('id', 1); if (error) throw adminCtlErr(error, 'withdraw_charge_pct'); }
+async function setWithdrawChargeAmt(pct) { const { error } = await supabase.from('settings').update({ withdraw_charge_pct: Number(pct) || 0 }).eq('id', 1); if (error) throw adminCtlErr(error, 'withdraw_charge_pct'); }
 async function setGainTotal(v) { const { error } = await supabase.from('settings').update({ gain_total: Math.max(0, Math.round((Number(v) || 0) * 100) / 100) }).eq('id', 1); if (error) throw adminCtlErr(error, 'gain_total'); }
 async function setGainAccount(a) { const { error } = await supabase.from('settings').update({ gain_acct_number: a.number, gain_acct_bank: a.bank, gain_acct_code: a.code, gain_acct_name: a.name }).eq('id', 1); if (error) throw adminCtlErr(error, 'gain_acct'); }
 async function setChargeTotal(v) { const { error } = await supabase.from('settings').update({ charge_total: Math.max(0, Math.round((Number(v) || 0) * 100) / 100) }).eq('id', 1); if (error) throw adminCtlErr(error, 'charge_total'); }
@@ -1293,7 +1293,7 @@ module.exports = {
   listAccountsPublic, listAccountsForAmount, listAllAccounts, listAccountsByStaff, findAccountById, createAccount, updateAccount, deleteAccount,
   listApprovedTradeTotals, createTrade, findTradeById, findTradesByCardCode, listTradesForUser, listTradesForStaff, listAllTrades, updateTradeStatus, setSettlement,
   getSettings, updateSettings, setAdminPayoutPin, setAdminPayoutPinOff, adminPinColsReady,
-  adminCtlColsReady, setMaintenance, setWithdrawChargePct, setGainTotal, setGainAccount,
+  adminCtlColsReady, setMaintenance, setWithdrawChargeAmt, setGainTotal, setGainAccount,
   setChargeTotal, setChargeAutoMonthly, setChargeLastSweep,
   addMessage, messagesForUser, listConversations, findMessageById, deleteMessage, softDeleteMessage, pinMessage,
   createWithdrawal, findWithdrawalById, findWithdrawalByTransferRef, findWithdrawalByTransferId, listWithdrawalsForUser, listAllWithdrawals, updateWithdrawalStatus, setWithdrawalTransfer, sumAutoPayoutsToday

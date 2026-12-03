@@ -423,7 +423,7 @@ app.get('/api/me', async (req, res) => {
       status: user.status, balance: user.balance,
       email: user.email, needsPin: (await pinReady()) && user.email === null,
       slipNotice: st.slipNotice,
-      withdrawChargePct: Number(st.withdrawChargePct) || 0   // % charge shown on the withdrawal screen
+      withdrawChargeAmt: Number(st.withdrawChargeAmt) || 0   // fixed ₦ charge shown on the withdrawal screen
     });
   } catch (err) {
     console.error('Me error:', err);
@@ -1103,12 +1103,15 @@ app.post('/api/withdrawals', requireUser, requireApprovedUser, moneyLock(req => 
       if (ipFail('wdpin:' + user.id, req, 6, 15)) return res.status(429).json({ error: 'Too many wrong PIN tries. Wait a few minutes and try again.' });
       return res.status(400).json({ error: 'Wrong PIN. Enter your login PIN to confirm.' });
     }
-    // Withdrawal charge: the customer pays a % of the amount; they receive the rest. The charge is the admin's to keep.
+    // Withdrawal charge: the customer pays a fixed ₦ amount per withdrawal; they receive the rest. The charge is the admin's to keep.
     let charge = 0, payout = amount;
     if (await adminCtlReady()) {
       const s = await store.getSettings().catch(() => ({}));
-      const pct = Math.max(0, Math.min(100, Number(s.withdrawChargePct) || 0));
-      if (pct > 0) { charge = Math.round(amount * pct) / 100; payout = Math.round((amount - charge) * 100) / 100; }
+      const flat = Math.max(0, Math.round((Number(s.withdrawChargeAmt) || 0) * 100) / 100);
+      if (flat > 0) {
+        if (amount <= flat) return res.status(400).json({ error: `The withdrawal charge is ₦${plain(flat)}. Withdraw more than that.` });
+        charge = flat; payout = Math.round((amount - charge) * 100) / 100;
+      }
     }
     // Hold the funds first; this refuses if the balance is not enough (even with many requests at once).
     // The full amount leaves the balance; the customer is paid the net (amount − charge).
@@ -2184,15 +2187,15 @@ app.post('/api/admin/maintenance', requireAdmin, async (req, res) => {
     res.json({ ok: true, on });
   } catch (e) { if (e.code === 'ADMINCTL_COL') return res.status(500).json({ error: ADMINCTL_SQL }); console.error(e); res.status(500).json({ error: 'Could not change maintenance mode.' }); }
 });
-// Set the withdrawal charge the customer pays (a percentage the admin keeps). 0 turns it off.
+// Set the withdrawal charge the customer pays (a fixed ₦ amount per withdrawal that the admin keeps). 0 turns it off.
 app.post('/api/admin/withdraw-charge', requireAdmin, async (req, res) => {
   try {
     if (!(await adminCtlReady())) return res.status(500).json({ error: ADMINCTL_SQL });
-    let pct = Number((req.body || {}).pct);
-    if (!isFinite(pct) || pct < 0 || pct > 100) return res.status(400).json({ error: 'Enter a charge between 0 and 100 percent.' });
-    pct = Math.round(pct * 100) / 100;
-    await store.setWithdrawChargePct(pct);
-    res.json({ ok: true, pct });
+    let amt = Number((req.body || {}).amount);
+    if (!isFinite(amt) || amt < 0 || amt > 10000) return res.status(400).json({ error: 'Enter a charge between ₦0 and ₦10,000.' });
+    amt = Math.round(amt * 100) / 100;
+    await store.setWithdrawChargeAmt(amt);
+    res.json({ ok: true, amount: amt });
   } catch (e) { if (e.code === 'ADMINCTL_COL') return res.status(500).json({ error: ADMINCTL_SQL }); console.error(e); res.status(500).json({ error: 'Could not save the withdrawal charge.' }); }
 });
 // Turn the automatic monthly charge payout on/off.

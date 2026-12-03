@@ -1,0 +1,154 @@
+diff --git a/public/admin-app.html b/public/admin-app.html
+index b57a038..054c169 100644
+--- a/public/admin-app.html
++++ b/public/admin-app.html
+@@ -718,7 +718,7 @@ health:()=>{const h=S.health,col=p=>p==null?'#CBD5E1':p>=95?'#EF4444':p>=80?'#F5
+   ${(S.settings&&S.settings.adminCtlOn)?`
+   <div class="card" style="padding:14px 16px;margin-bottom:12px">
+    <div class="gsw" style="margin:0"><span class="grow" style="min-width:0"><b>My account</b><small>${S.settings.gainAcct?`${esc(S.settings.gainAcct.bank)} •••${esc(String(S.settings.gainAcct.number).slice(-4))} · ${esc(S.settings.gainAcct.name)}`:'Not set — add the account your money is sent to.'}</small></span><button class="b blue" style="flex:none;width:auto;height:38px;padding:0 16px;font-size:13.5px" data-act="setGainAcct">${S.settings.gainAcct?'Change':'Set account'}</button></div>
+-   <div class="gsw" style="margin:12px 0 0"><span class="grow" style="min-width:0"><b>Withdrawal charge</b><small>${(S.settings.withdrawChargePct||0)>0?`Customers pay ${S.settings.withdrawChargePct}% on each withdrawal — you keep it`:'Off — customers pay no charge'}</small></span><button class="b blue" style="flex:none;width:auto;height:38px;padding:0 16px;font-size:13.5px" data-act="setCharge">Set</button></div>
++   <div class="gsw" style="margin:12px 0 0"><span class="grow" style="min-width:0"><b>Withdrawal charge</b><small>${(S.settings.withdrawChargeAmt||0)>0?`Customers pay ₦${Number(S.settings.withdrawChargeAmt).toLocaleString('en-NG')} on each withdrawal — you keep it`:'Off — customers pay no charge'}</small></span><button class="b blue" style="flex:none;width:auto;height:38px;padding:0 16px;font-size:13.5px" data-act="setCharge">Set</button></div>
+    <div class="gsw" style="margin:12px 0 0"><span class="grow" style="min-width:0"><b>Trade gains</b><small>${naira(S.settings.gainTotal||0)} waiting to send</small></span><button class="b green" style="flex:none;width:auto;height:38px;padding:0 16px;font-size:13.5px" data-act="sweepGain"${(S.settings.gainTotal||0)<=0?' disabled':''}>Send now</button></div>
+    <div class="gsw" style="margin:12px 0 0"><span class="grow" style="min-width:0"><b>Charge earnings</b><small>${naira(S.settings.chargeTotal||0)} waiting${S.settings.chargeAutoMonthly?' · auto-paid monthly':''}</small></span><button class="b green" style="flex:none;width:auto;height:38px;padding:0 16px;font-size:13.5px" data-act="sweepCharge"${(S.settings.chargeTotal||0)<=0?' disabled':''}>Send now</button></div>
+    <div class="gsw" style="margin:12px 0 0"><span class="grow" style="min-width:0"><b>Pay charges monthly</b><small>${S.settings.chargeAutoMonthly?'On — sent to your account at the start of each month.':'Off — charges wait until you send them yourself.'}</small></span><button class="tgl" role="switch" aria-checked="${!!S.settings.chargeAutoMonthly}" aria-label="Auto-pay charges monthly" data-act="toggleChargeAuto"></button></div>
+@@ -1483,9 +1483,9 @@ const ACT={
+     else{if(!await ask('End maintenance mode?','Customers and staff can use the app again.','Turn off'))return}
+     try{await api('POST','/api/admin/maintenance',{on});toast(on?'Maintenance mode ON':'Maintenance mode off');await refresh();render()}catch(e){toast(e.message)}},
+   async setCharge(){const s=S.settings||{};if(!s.adminCtlOn)return toast('Run the admin-controls SQL in Supabase first');
+-    const v=await askText('Withdrawal charge','The % a customer pays on each withdrawal — you keep it. Enter 0 to turn it off.',`Current: ${s.withdrawChargePct||0}%`,'Save');if(v===null)return;
+-    const pct=num(v);if(pct===null||pct<0||pct>100)return toast('Enter a number between 0 and 100');
+-    try{await api('POST','/api/admin/withdraw-charge',{pct});toast('Withdrawal charge saved');await refresh();render()}catch(e){toast(e.message)}},
++    const v=await askText('Withdrawal charge','The fixed ₦ amount a customer pays on each withdrawal — you keep it. Enter 0 to turn it off.',`Current: ₦${s.withdrawChargeAmt||0}`,'Save');if(v===null)return;
++    const amt=num(v);if(amt===null||amt<0||amt>10000)return toast('Enter an amount between 0 and 10,000');
++    try{await api('POST','/api/admin/withdraw-charge',{amount:amt});toast('Withdrawal charge saved');await refresh();render()}catch(e){toast(e.message)}},
+   async toggleChargeAuto(){const s=S.settings||{};if(!s.adminCtlOn)return toast('Run the admin-controls SQL in Supabase first');
+     const on=!s.chargeAutoMonthly;
+     if(on&&!s.gainAcct)return toast('Set your account first');
+diff --git a/public/app.html b/public/app.html
+index 642fcdd..605b099 100644
+--- a/public/app.html
++++ b/public/app.html
+@@ -1018,9 +1018,9 @@ withdraw:()=>{const u=S.me;return `<section class="screen">
+    <span style="min-width:0"><b class="h" style="font-weight:600;font-size:16.5px;display:block">${esc(u.bankName)}</b><span class="muted" style="font-size:14px">${esc(u.accountNumber)}</span><br><small style="color:var(--soft);text-transform:uppercase">${esc(u.accountName||u.name)}</small>${u.accountName?` <small style="color:#059669;font-weight:700;text-transform:none">✓ confirmed</small>`:''}</span></div></div>
+   <div class="card sum plain" style="margin-top:22px"><div class="cap" style="display:block;padding:0 0 6px">Transaction summary</div>
+    <div><span>Withdrawal Amount</span><b id="w-amt">${naira(0)}</b></div>
+-   ${(u.withdrawChargePct||0)>0?`<div><span>Charge (${u.withdrawChargePct}%)</span><b id="w-chg">${naira(0)}</b></div>`:''}
++   ${(u.withdrawChargeAmt||0)>0?`<div><span>Withdrawal charge</span><b id="w-chg">${naira(0)}</b></div>`:''}
+    <div class="hr"></div>
+-   ${(u.withdrawChargePct||0)>0
++   ${(u.withdrawChargeAmt||0)>0
+      ?`<div><b style="font-weight:600;font-size:16px">You'll receive</b><b id="w-net" style="font-family:var(--head);font-weight:700;font-size:19px;color:#059669">${naira(0)}</b></div>
+        <div class="between" style="margin-top:6px"><span class="muted" style="font-size:13px">Deducted from your balance</span><span class="muted" style="font-size:13px" id="w-tot">${naira(0)}</span></div>`
+      :`<div><b style="font-weight:600;font-size:16px">Total to Deduct</b><b id="w-tot" style="font-family:var(--head);font-weight:700;font-size:19px;color:var(--blue)">${naira(0)}</b></div>`}</div>
+@@ -1134,7 +1134,7 @@ terms:()=>`<section class="screen white">
+    <h3>3. Our services</h3>
+    <p>AZAPLUG lets you exchange gift cards and digital currencies for Nigerian Naira, which is credited to your in-app balance. You can then withdraw that balance to the verified bank account on your profile. The services available may change from time to time.</p>
+    <h3>4. Rates, fees and charges</h3>
+-   <p>Exchange rates change frequently with the market. The rate and any fees shown at the time you make a trade are the ones that apply to that trade. A withdrawal charge — a percentage set by AZAPLUG — may apply to withdrawals and is shown to you before you confirm. Your bank may also apply its own charges.</p>
++   <p>Exchange rates change frequently with the market. The rate and any fees shown at the time you make a trade are the ones that apply to that trade. A withdrawal charge — a fixed amount set by AZAPLUG — may apply to withdrawals and is shown to you before you confirm. Your bank may also apply its own charges.</p>
+    <h3>5. Gift card and currency trades</h3>
+    <p>Trades are reviewed and confirmed manually after you submit the card, code, or receipt. Some bank slips or transfers may take up to 2–3 business days to confirm, so please consider this before relying on the funds. We may decline a card or trade that is invalid, already used, reported, or that we cannot verify. By trading, you confirm that any gift card, currency, or funds you submit are lawfully and genuinely yours.</p>
+    <h3>6. Withdrawals</h3>
+@@ -1522,7 +1522,7 @@ document.addEventListener('input',e=>{const t=e.target;
+   if(t.id==='g-v'||t.id==='g-code'){const g=S.gs;if(t.id==='g-code'){g.code=t.value;return}g.value=t.value;const c=(S.gcards||[]).find(x=>x.id===g.cardId),r=c&&c.rows.find(x=>x.id===g.rowId);
+     if(r){const vv=num(t.value),rt=gRateC(c,r,g.prefix,vv);$('#g-val').textContent=r.cur+amt(vv);$('#g-get').textContent=naira(vv*rt);const gr=$('#g-rate');if(gr)gr.textContent=naira0(rt)+' per '+r.cur+'1';
+       const w=gLimMsg(r,vv,t.value!==''),el=$('#g-lim'),sb=$('#g-submit');if(el){el.textContent=w.msg;el.style.display=w.msg?'block':'none';el.style.color=w.bad?'#B91C1C':'var(--muted)';el.style.fontWeight=w.bad?'600':'400'}if(sb){sb.disabled=w.bad;sb.style.opacity=w.bad?'.5':''}}}
+-  if(t.id==='w-a'){const v=num(t.value),pct=(S.me&&S.me.withdrawChargePct)||0,chg=pct>0?Math.round(v*pct)/100:0,net=Math.round((v-chg)*100)/100;$('#w-amt').textContent=naira(v);if($('#w-chg'))$('#w-chg').textContent=naira(chg);if($('#w-net'))$('#w-net').textContent=naira(net);if($('#w-tot'))$('#w-tot').textContent=naira(v)}
++  if(t.id==='w-a'){const v=num(t.value),flat=(S.me&&S.me.withdrawChargeAmt)||0,chg=flat>0?Math.min(v,flat):0,net=Math.max(0,Math.round((v-chg)*100)/100);$('#w-amt').textContent=naira(v);if($('#w-chg'))$('#w-chg').textContent=naira(chg);if($('#w-net'))$('#w-net').textContent=naira(net);if($('#w-tot'))$('#w-tot').textContent=naira(v)}
+   if(t.id==='acct-q'){const q=t.value.toLowerCase();document.querySelectorAll('#acct-list .acct').forEach(el=>el.style.display=el.dataset.k.includes(q)?'':'none')}
+ });
+ const val=id=>$('#'+id).value.trim();
+diff --git a/server.js b/server.js
+index 77d9146..875a12c 100644
+--- a/server.js
++++ b/server.js
+@@ -423,7 +423,7 @@ app.get('/api/me', async (req, res) => {
+       status: user.status, balance: user.balance,
+       email: user.email, needsPin: (await pinReady()) && user.email === null,
+       slipNotice: st.slipNotice,
+-      withdrawChargePct: Number(st.withdrawChargePct) || 0   // % charge shown on the withdrawal screen
++      withdrawChargeAmt: Number(st.withdrawChargeAmt) || 0   // fixed ₦ charge shown on the withdrawal screen
+     });
+   } catch (err) {
+     console.error('Me error:', err);
+@@ -1103,12 +1103,15 @@ app.post('/api/withdrawals', requireUser, requireApprovedUser, moneyLock(req =>
+       if (ipFail('wdpin:' + user.id, req, 6, 15)) return res.status(429).json({ error: 'Too many wrong PIN tries. Wait a few minutes and try again.' });
+       return res.status(400).json({ error: 'Wrong PIN. Enter your login PIN to confirm.' });
+     }
+-    // Withdrawal charge: the customer pays a % of the amount; they receive the rest. The charge is the admin's to keep.
++    // Withdrawal charge: the customer pays a fixed ₦ amount per withdrawal; they receive the rest. The charge is the admin's to keep.
+     let charge = 0, payout = amount;
+     if (await adminCtlReady()) {
+       const s = await store.getSettings().catch(() => ({}));
+-      const pct = Math.max(0, Math.min(100, Number(s.withdrawChargePct) || 0));
+-      if (pct > 0) { charge = Math.round(amount * pct) / 100; payout = Math.round((amount - charge) * 100) / 100; }
++      const flat = Math.max(0, Math.round((Number(s.withdrawChargeAmt) || 0) * 100) / 100);
++      if (flat > 0) {
++        if (amount <= flat) return res.status(400).json({ error: `The withdrawal charge is ₦${plain(flat)}. Withdraw more than that.` });
++        charge = flat; payout = Math.round((amount - charge) * 100) / 100;
++      }
+     }
+     // Hold the funds first; this refuses if the balance is not enough (even with many requests at once).
+     // The full amount leaves the balance; the customer is paid the net (amount − charge).
+@@ -2184,15 +2187,15 @@ app.post('/api/admin/maintenance', requireAdmin, async (req, res) => {
+     res.json({ ok: true, on });
+   } catch (e) { if (e.code === 'ADMINCTL_COL') return res.status(500).json({ error: ADMINCTL_SQL }); console.error(e); res.status(500).json({ error: 'Could not change maintenance mode.' }); }
+ });
+-// Set the withdrawal charge the customer pays (a percentage the admin keeps). 0 turns it off.
++// Set the withdrawal charge the customer pays (a fixed ₦ amount per withdrawal that the admin keeps). 0 turns it off.
+ app.post('/api/admin/withdraw-charge', requireAdmin, async (req, res) => {
+   try {
+     if (!(await adminCtlReady())) return res.status(500).json({ error: ADMINCTL_SQL });
+-    let pct = Number((req.body || {}).pct);
+-    if (!isFinite(pct) || pct < 0 || pct > 100) return res.status(400).json({ error: 'Enter a charge between 0 and 100 percent.' });
+-    pct = Math.round(pct * 100) / 100;
+-    await store.setWithdrawChargePct(pct);
+-    res.json({ ok: true, pct });
++    let amt = Number((req.body || {}).amount);
++    if (!isFinite(amt) || amt < 0 || amt > 10000) return res.status(400).json({ error: 'Enter a charge between ₦0 and ₦10,000.' });
++    amt = Math.round(amt * 100) / 100;
++    await store.setWithdrawChargeAmt(amt);
++    res.json({ ok: true, amount: amt });
+   } catch (e) { if (e.code === 'ADMINCTL_COL') return res.status(500).json({ error: ADMINCTL_SQL }); console.error(e); res.status(500).json({ error: 'Could not save the withdrawal charge.' }); }
+ });
+ // Turn the automatic monthly charge payout on/off.
+diff --git a/storage.js b/storage.js
+index 09ceee2..74391f4 100644
+--- a/storage.js
++++ b/storage.js
+@@ -508,7 +508,7 @@ async function getSettings() {
+     };
+     await supabase.from('settings').insert(defaults);
+     return { rulesText: defaults.rules_text, settlementAccount: '', settlementBank: '', maxDeposit: 3000000, btcRate: 0, usdtRate: 0, slipNotice: SLIP_DEFAULT,
+-      maintenanceOn: false, withdrawChargePct: 0, gainTotal: 0, gainAcct: null,
++      maintenanceOn: false, withdrawChargeAmt: 0, gainTotal: 0, gainAcct: null,
+       chargeTotal: 0, chargeAutoMonthly: false, chargeLastSweep: '' };
+   }
+   return {
+@@ -525,7 +525,7 @@ async function getSettings() {
+     adminPayoutPinHash: data.admin_payout_pin_hash || null,  // admin payout PIN (bcrypt); required to release a payout once set
+     adminPayoutPinOff: data.admin_payout_pin_off === true,   // admin has temporarily switched the payout PIN off
+     maintenanceOn: data.maintenance_on === true,             // app under maintenance: everyone but admin is locked out
+-    withdrawChargePct: Number(data.withdraw_charge_pct) || 0, // % charge the customer pays on each withdrawal (admin keeps it)
++    withdrawChargeAmt: Number(data.withdraw_charge_pct) || 0, // fixed ₦ charge the customer pays on each withdrawal (admin keeps it); stored in the existing withdraw_charge_pct column
+     gainTotal: Number(data.gain_total) || 0,                  // un-swept gains collected on credits (naira)
+     gainAcct: data.gain_acct_number ? { number: data.gain_acct_number, bank: data.gain_acct_bank, code: data.gain_acct_code, name: data.gain_acct_name } : null,  // where gains (and charges) are swept to
+     chargeTotal: Number(data.charge_total) || 0,              // un-swept withdrawal charges collected (naira); paid to admin monthly
+@@ -537,7 +537,7 @@ async function getSettings() {
+ const adminCtlErr = (error, col) => { if (/maintenance_on|withdraw_charge_pct|gain_total|gain_acct|charge_total|charge_auto_monthly|charge_last_sweep/.test(String(error.message))) { const e = new Error('admin-control columns missing (' + col + ')'); e.code = 'ADMINCTL_COL'; return e; } return error; };
+ async function adminCtlColsReady() { const { error } = await supabase.from('settings').select('gain_total').limit(1); return !error; }
+ async function setMaintenance(on) { const { error } = await supabase.from('settings').update({ maintenance_on: !!on }).eq('id', 1); if (error) throw adminCtlErr(error, 'maintenance_on'); }
+-async function setWithdrawChargePct(pct) { const { error } = await supabase.from('settings').update({ withdraw_charge_pct: Number(pct) || 0 }).eq('id', 1); if (error) throw adminCtlErr(error, 'withdraw_charge_pct'); }
++async function setWithdrawChargeAmt(pct) { const { error } = await supabase.from('settings').update({ withdraw_charge_pct: Number(pct) || 0 }).eq('id', 1); if (error) throw adminCtlErr(error, 'withdraw_charge_pct'); }
+ async function setGainTotal(v) { const { error } = await supabase.from('settings').update({ gain_total: Math.max(0, Math.round((Number(v) || 0) * 100) / 100) }).eq('id', 1); if (error) throw adminCtlErr(error, 'gain_total'); }
+ async function setGainAccount(a) { const { error } = await supabase.from('settings').update({ gain_acct_number: a.number, gain_acct_bank: a.bank, gain_acct_code: a.code, gain_acct_name: a.name }).eq('id', 1); if (error) throw adminCtlErr(error, 'gain_acct'); }
+ async function setChargeTotal(v) { const { error } = await supabase.from('settings').update({ charge_total: Math.max(0, Math.round((Number(v) || 0) * 100) / 100) }).eq('id', 1); if (error) throw adminCtlErr(error, 'charge_total'); }
+@@ -1293,7 +1293,7 @@ module.exports = {
+   listAccountsPublic, listAccountsForAmount, listAllAccounts, listAccountsByStaff, findAccountById, createAccount, updateAccount, deleteAccount,
+   listApprovedTradeTotals, createTrade, findTradeById, findTradesByCardCode, listTradesForUser, listTradesForStaff, listAllTrades, updateTradeStatus, setSettlement,
+   getSettings, updateSettings, setAdminPayoutPin, setAdminPayoutPinOff, adminPinColsReady,
+-  adminCtlColsReady, setMaintenance, setWithdrawChargePct, setGainTotal, setGainAccount,
++  adminCtlColsReady, setMaintenance, setWithdrawChargeAmt, setGainTotal, setGainAccount,
+   setChargeTotal, setChargeAutoMonthly, setChargeLastSweep,
+   addMessage, messagesForUser, listConversations, findMessageById, deleteMessage, softDeleteMessage, pinMessage,
+   createWithdrawal, findWithdrawalById, findWithdrawalByTransferRef, findWithdrawalByTransferId, listWithdrawalsForUser, listAllWithdrawals, updateWithdrawalStatus, setWithdrawalTransfer, sumAutoPayoutsToday
